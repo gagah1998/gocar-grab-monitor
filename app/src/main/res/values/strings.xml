@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GoCar Grab Monitor</string>
-    <string name="accessibility_description">Dengan persetujuan pengguna, membaca teks penawaran pada aplikasi Grab Driver saja untuk menghitung estimasi tarif per kilometer. Data diproses di perangkat.</string>
+    <string name="accessibility_description">Dengan persetujuan pengguna, membaca teks penawaran pada aplikasi Grab Driver dan Gojek Driver / GoPartner untuk menghitung tarif bersih per kilometer. Data diproses di perangkat.</string>
 </resources>
