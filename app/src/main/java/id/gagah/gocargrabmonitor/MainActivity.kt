@@ -76,7 +76,7 @@ class MainActivity : Activity() {
 
     private fun showConsentDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Persetujuan akses layar Grab Driver")
+            .setTitle("Persetujuan akses layar GrabCar & GoCar")
             .setMessage(
                 "Saya memahami bahwa GoCar Grab Monitor akan membaca teks dan deskripsi teks pada layar Grab Driver untuk menghitung tarif per kilometer. " +
                 "Data diproses di perangkat dan tidak dikirim ke server oleh versi ini. Saya dapat menolak atau mencabut izin kapan saja."
