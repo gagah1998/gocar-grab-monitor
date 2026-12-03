@@ -37,6 +37,9 @@ class OfferAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Do not inspect any screen until the user has affirmatively accepted the in-app disclosure.
+        if (!getSharedPreferences("privacy_consent", MODE_PRIVATE)
+                .getBoolean("accessibility_disclosure_accepted", false)) return
         if (event == null || event.packageName?.toString() != "com.grabtaxi.driver2") return
         val root = rootInActiveWindow ?: return
         val parts = mutableListOf<String>()
