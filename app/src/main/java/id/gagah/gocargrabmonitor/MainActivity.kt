@@ -43,7 +43,8 @@ class MainActivity : Activity() {
             14f, 0xFFFFFFFF.toInt()
         ))
         root.addView(label(
-            "PERHITUNGAN\nJarak jemput + jarak perjalanan = total jarak\n" +
+            "PERHITUNGAN\nArgo bersih ÷ jarak perjalanan penumpang = tarif bersih/km\n" +
+            "Jarak posisi driver ke titik jemput tidak dihitung.\n" +
             "Di bawah Rp4.000/km: JELEK\nRp4.000/km atau lebih: BAGUS",
             16f, 0xFFFFFFFF.toInt(), true
         ))
