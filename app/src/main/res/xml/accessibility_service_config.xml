@@ -5,4 +5,4 @@
     android:notificationTimeout="350"
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_description"
-    android:packageNames="com.grabtaxi.driver2" />
+    android:packageNames="com.grabtaxi.driver2,com.gojek.partner" />
