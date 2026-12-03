@@ -37,9 +37,9 @@ class MainActivity : Activity() {
         root.addView(label("Asisten penilaian order GoCar / GrabCar", 15f, 0xFFB8C4CE.toInt()))
         root.addView(label("PEMBERITAHUAN AKSESIBILITAS", 15f, 0xFFFFD28A.toInt(), true))
         root.addView(label(
-            "Jika Anda mengaktifkan layanan Aksesibilitas, aplikasi akan membaca teks dan deskripsi teks yang tampil pada jendela aplikasi Grab Driver (com.grabtaxi.driver2), termasuk informasi tarif dan jarak, untuk menghitung estimasi tarif per kilometer dan menampilkannya sebagai overlay. " +
+            "Jika Anda mengaktifkan layanan Aksesibilitas, aplikasi akan membaca teks dan deskripsi teks yang tampil pada jendela aplikasi Grab Driver (com.grabtaxi.driver2) dan Gojek Driver / GoPartner (com.gojek.partner), termasuk informasi argo bersih dan jarak perjalanan, untuk menghitung tarif bersih per kilometer dan menampilkannya sebagai overlay. " +
             "Informasi layar diproses di perangkat ini; versi ini tidak memiliki izin INTERNET dan tidak mengirim atau menyimpan isi layar ke server. " +
-            "Aplikasi tidak membaca aplikasi lain melalui layanan ini, tidak mengambil keputusan menerima order, dan tidak menekan tombol Grab.",
+            "Aplikasi hanya membaca dua aplikasi driver tersebut, tidak mengambil keputusan menerima order, dan tidak menekan tombol Grab maupun Gojek.",
             14f, 0xFFFFFFFF.toInt()
         ))
         root.addView(label(
