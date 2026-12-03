@@ -1,0 +1,72 @@
+package id.gagah.gocargrabmonitor
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
+import java.text.NumberFormat
+import java.util.Locale
+
+class OfferAccessibilityService : AccessibilityService() {
+    private var overlay: TextView? = null
+    private lateinit var wm: WindowManager
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            overlay = TextView(this).apply {
+                text = "GoCar Grab Monitor\nMenunggu penawaran…"
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 13f
+                setPadding(24, 16, 24, 16)
+                setBackgroundColor(0xEE14212B.toInt())
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.END; x = 12; y = 180 }
+            try { wm.addView(overlay, params) } catch (_: Exception) { }
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || event.packageName?.toString() != "com.grabtaxi.driver2") return
+        val root = rootInActiveWindow ?: return
+        val parts = mutableListOf<String>()
+        collectText(root, parts)
+        val all = parts.joinToString(" ")
+        val fare = Regex("""(?:Rp\s?|IDR\s?)([\d.,]+)""", RegexOption.IGNORE_CASE)
+            .find(all)?.groupValues?.get(1)?.replace(".", "")?.replace(",", "")?.toLongOrNull()
+        val kms = Regex("""([0-9]+(?:[.,][0-9]+)?)\s?km""", RegexOption.IGNORE_CASE)
+            .findAll(all).mapNotNull { it.groupValues[1].replace(",", ".").toDoubleOrNull() }.toList()
+        if (fare != null && kms.isNotEmpty()) {
+            val pickup = kms.getOrNull(0) ?: 0.0
+            val trip = kms.getOrNull(1) ?: 0.0
+            val total = kms.sum()
+            val perKm = if (total > 0) fare / total else 0.0
+            val verdict = if (perKm >= 4000) "BAGUS" else "JELEK"
+            val rupiah = NumberFormat.getCurrencyInstance(Locale("in", "ID")).format(fare)
+            overlay?.text = "GoCar Grab Monitor\n" + rupiah + "\nJemput: " + "%.1f".format(pickup) + " km | Trip: " + "%.1f".format(trip) + " km\nTotal: " + "%.1f".format(total) + " km\nRp" + perKm.toLong() + " / km • " + verdict
+        }
+    }
+
+    private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+        if (node == null) return
+        node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        for (i in 0 until node.childCount) collectText(node.getChild(i), out)
+    }
+    override fun onInterrupt() { }
+    override fun onDestroy() {
+        try { overlay?.let { wm.removeView(it) } } catch (_: Exception) { }
+        overlay = null
+        super.onDestroy()
+    }
+}
