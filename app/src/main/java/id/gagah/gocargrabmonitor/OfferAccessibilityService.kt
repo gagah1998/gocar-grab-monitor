@@ -39,7 +39,7 @@ class OfferAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!getSharedPreferences("privacy_consent", MODE_PRIVATE)
                 .getBoolean("accessibility_disclosure_accepted", false)) return
-        if (event == null || event.packageName?.toString() != "com.grabtaxi.driver2") return
+        if (event == null || event.packageName?.toString() !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) return
 
         val parts = mutableListOf<String>()
         event.text?.forEach { value ->
