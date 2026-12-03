@@ -17,22 +17,35 @@ class OfferAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        if (android.provider.Settings.canDrawOverlays(this)) {
-            overlay = TextView(this).apply {
-                text = "GoCar Grab Monitor\nMenunggu penawaran…"
-                setTextColor(0xFFFFFFFF.toInt())
-                textSize = 13f
-                setPadding(24, 16, 24, 16)
-                setBackgroundColor(0xEE14212B.toInt())
-            }
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                PixelFormat.TRANSLUCENT
-            ).apply { gravity = Gravity.TOP or Gravity.END; x = 12; y = 180 }
-            try { wm.addView(overlay, params) } catch (_: Exception) { }
+        ensureOverlay()
+    }
+
+    // Re-check permission whenever driver app events arrive. This handles the
+    // case where overlay permission was granted after Accessibility connected.
+    private fun ensureOverlay() {
+        if (!::wm.isInitialized || overlay != null ||
+            !android.provider.Settings.canDrawOverlays(this)) return
+
+        val view = TextView(this).apply {
+            text = "GoCar Grab Monitor\\nMenunggu penawaran…"
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 13f
+            setPadding(24, 16, 24, 16)
+            setBackgroundColor(0xEE14212B.toInt())
+            elevation = 12f
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = 12; y = 180 }
+        try {
+            wm.addView(view, params)
+            overlay = view
+        } catch (_: Exception) {
+            overlay = null
         }
     }
 
@@ -40,6 +53,7 @@ class OfferAccessibilityService : AccessibilityService() {
         if (!getSharedPreferences("privacy_consent", MODE_PRIVATE)
                 .getBoolean("accessibility_disclosure_accepted", false)) return
         if (event == null || event.packageName?.toString() !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) return
+        ensureOverlay()
 
         val parts = mutableListOf<String>()
         event.text?.forEach { value ->
