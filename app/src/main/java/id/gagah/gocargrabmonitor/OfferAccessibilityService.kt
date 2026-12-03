@@ -19,7 +19,7 @@ class OfferAccessibilityService : AccessibilityService() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         if (android.provider.Settings.canDrawOverlays(this)) {
             overlay = TextView(this).apply {
-                text = "GoCar Grab Monitor\nMenunggu layar Grab Driver…"
+                text = "GoCar Grab Monitor\nMenunggu penawaran…"
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 13f
                 setPadding(24, 16, 24, 16)
@@ -45,48 +45,56 @@ class OfferAccessibilityService : AccessibilityService() {
         event.text?.forEach { value ->
             value?.toString()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
         }
-        val root = rootInActiveWindow
-        collectText(root, parts)
-
-        // Deduplicate text from event payload and active window tree.
+        collectText(rootInActiveWindow, parts)
         val all = parts.distinct().joinToString(" ").replace('\n', ' ')
+
         val fare = Regex("""(?:Rp\s*|IDR\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
             .find(all)?.groupValues?.get(1)
             ?.replace(".", "")?.replace(",", "")?.toLongOrNull()
 
-        // Identify the explicit driver-to-pickup distance label. It is NOT the trip distance.
+        // In the Grab offer card, "X km dari lokasi jemput" describes the passenger trip
+        // from pickup point to destination, not the driver's approach distance.
+        val tripMatch = Regex(
+            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*dari\s+lokasi\s+jemput""",
+            RegexOption.IGNORE_CASE
+        ).find(all)
+        val tripKm = tripMatch?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
+
+        // Driver approach distance is only accepted when Grab explicitly labels it as
+        // distance to pickup; never infer it from "dari lokasi jemput".
         val pickupMatch = Regex(
-            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*(?:dari\s+)?(?:lokasi\s+)?jemput""",
+            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*(?:ke|menuju|dari posisi driver ke)\s*(?:lokasi\s+)?jemput""",
             RegexOption.IGNORE_CASE
         ).find(all)
         val pickupKm = pickupMatch?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
 
-        // Only count other km values as trip distance when they are not part of the pickup label.
-        val tripMatches = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
-            .findAll(all)
-            .filterNot { pickupMatch != null && it.range.first == pickupMatch.range.first }
-            .mapNotNull { it.groupValues[1].replace(",", ".").toDoubleOrNull() }
-            .toList()
-        val tripKm = tripMatches.firstOrNull()
+        if (fare != null || tripKm != null) {
+            val fareText = fare?.let {
+                NumberFormat.getCurrencyInstance(Locale("in", "ID")).format(it)
+            } ?: "Tarif belum terbaca"
+            val tripText = tripKm?.let {
+                "Jemput → tujuan: " + String.format(Locale.US, "%.1f", it) + " km"
+            } ?: "Jarak jemput → tujuan belum terbaca"
+            val pickupText = pickupKm?.let {
+                "Posisi driver → jemput: " + String.format(Locale.US, "%.1f", it) + " km"
+            } ?: "Posisi driver → jemput: belum terbaca"
 
-        if (fare != null) {
-            val rupiah = NumberFormat.getCurrencyInstance(Locale("in", "ID")).format(fare)
-            val pickupText = pickupKm?.let { "Jemput: " + String.format(Locale.US, "%.1f", it) + " km" }
-                ?: "Jarak jemput: belum terbaca"
-            val tripText = tripKm?.let { "Perjalanan: " + String.format(Locale.US, "%.1f", it) + " km" }
-                ?: "Jarak perjalanan: belum terbaca"
-            val result = if (tripKm != null) {
-                val total = (pickupKm ?: 0.0) + tripKm
+            val analysis = if (fare != null && tripKm != null && pickupKm != null) {
+                val total = tripKm + pickupKm
                 val perKm = if (total > 0.0) fare / total else 0.0
                 val verdict = if (perKm >= 4000.0) "BAGUS" else "JELEK"
-                "Total jarak terdeteksi: " + String.format(Locale.US, "%.1f", total) +
+                "Total operasional: " + String.format(Locale.US, "%.1f", total) +
                     " km\nRp" + perKm.toLong() + "/km • " + verdict
+            } else if (fare != null && tripKm != null) {
+                "Tarif ÷ jarak perjalanan: Rp" +
+                    (if (tripKm > 0) (fare / tripKm).toLong() else 0L) +
+                    "/km\nPenilaian total menunggu jarak jemput driver"
             } else {
-                "Menunggu jarak perjalanan dari layar Grab"
+                "Menunggu data order lengkap"
             }
-            overlay?.text = "GoCar Grab Monitor\n$rupiah\n$pickupText\n$tripText\n$result"
+            overlay?.text = "GoCar Grab Monitor\n$fareText\n$tripText\n$pickupText\n$analysis"
         } else {
-            overlay?.text = "GoCar Grab Monitor\nLayar Grab terdeteksi\nMencari nominal tarif…"
+            overlay?.text = "GoCar Grab Monitor\nLayar Grab terdeteksi\nMencari tarif dan jarak…"
         }
     }
 
