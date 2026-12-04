@@ -157,7 +157,8 @@ class OfferAccessibilityService : AccessibilityService() {
             "drop off passenger", "selesaikan perjalanan", "mulai perjalanan",
             "ubah di titik jemput", "ubah titik jemput", "sudah di titik jemput",
             "sampai di titik jemput", "jemput penumpang", "antar penumpang",
-            "tiba di tujuan", "selesaikan order", "menuju titik jemput"
+            "tiba di tujuan", "sampai tujuan", "selesaikan order", "menuju titik jemput",
+            "ingatkan penumpang", "cek barang bawaan", "sebelum nanti turun"
         ).any { normalized.contains(it) }
         if (activeTrip) {
             resetScreen()
