@@ -150,9 +150,14 @@ class OfferAccessibilityService : AccessibilityService() {
         val combined = screenText.toString()
         val normalized = combined.lowercase(Locale.ROOT)
 
+        // Accepted/in-progress order screens can still show fare and navigation distance.
+        // These state markers take priority over all fare/km matches.
         val activeTrip = listOf(
             "pick up passenger", "sudah sampai", "fare includes pickup journey",
-            "drop off passenger", "selesaikan perjalanan", "mulai perjalanan"
+            "drop off passenger", "selesaikan perjalanan", "mulai perjalanan",
+            "ubah di titik jemput", "ubah titik jemput", "sudah di titik jemput",
+            "sampai di titik jemput", "jemput penumpang", "antar penumpang",
+            "tiba di tujuan", "selesaikan order", "menuju titik jemput"
         ).any { normalized.contains(it) }
         if (activeTrip) {
             resetScreen()
