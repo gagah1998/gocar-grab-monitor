@@ -147,17 +147,17 @@ class OfferAccessibilityService : AccessibilityService() {
         val grabOffer = pkg == "com.grabtaxi.driver2" &&
             (normalized.contains("orderan turbo") || normalized.contains("lanjutkan") ||
              (normalized.contains("batalkan") && normalized.contains("total") && normalized.contains("mnt")))
-        val fareMatch = Regex("""(?:rp\\s*|idr\\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
+        val fareMatch = Regex("""(?:rp\s*|idr\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
             .find(all)
         val fare = fareMatch?.groupValues?.get(1)
             ?.filter { it.isDigit() }?.toLongOrNull()
 
-        val kmMatches = Regex("""([0-9]+(?:[.,][0-9]+)?)\\s*km""", RegexOption.IGNORE_CASE)
+        val kmMatches = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
             .findAll(all).mapNotNull { it.groupValues[1].replace(",", ".").toDoubleOrNull() }
             .filter { it > 0.0 }.toList()
 
         val legacyGoCarTrip = Regex(
-            """([0-9]+(?:[.,][0-9]+)?)\\s*km\\s*dari\\s+lokasi\\s+jemput""",
+            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*dari\s+lokasi\s+jemput""",
             RegexOption.IGNORE_CASE
         ).find(all)?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
 
