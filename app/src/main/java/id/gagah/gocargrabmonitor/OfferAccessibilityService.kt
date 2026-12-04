@@ -171,14 +171,14 @@ class OfferAccessibilityService : AccessibilityService() {
         val grab = pkg == "com.grabtaxi.driver2"
 
         // Indonesian fares: Rp12.800, Rp12.800,00, or Rp 12.800.
-        val fareRaw = Regex("""(?:rp\\s*|idr\\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
+        val fareRaw = Regex("""(?:rp\s*|idr\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
             .find(all)?.groupValues?.get(1)
         val fare = fareRaw?.let { raw ->
-            val cleaned = raw.replace(Regex("""[,\\.]00$"""), "").filter { it.isDigit() }
+            val cleaned = raw.replace(Regex("""[,\.]00$"""), "").filter { it.isDigit() }
             cleaned.toLongOrNull()
         }
 
-        val kmValues = Regex("""([0-9]+(?:[.,][0-9]+)?)\\s*km""", RegexOption.IGNORE_CASE)
+        val kmValues = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
             .findAll(all).mapNotNull { it.groupValues[1].replace(",", ".").toDoubleOrNull() }
             .filter { it > 0.0 }.toList()
 
@@ -187,7 +187,7 @@ class OfferAccessibilityService : AccessibilityService() {
         val grabTripKm = if (kmValues.size >= 2) kmValues.lastOrNull() else null
 
         val goCarLegacyDistance = Regex(
-            """([0-9]+(?:[.,][0-9]+)?)\\s*km\\s*dari\\s+lokasi\\s+jemput""",
+            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*dari\s+lokasi\s+jemput""",
             RegexOption.IGNORE_CASE
         ).find(all)?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
 
