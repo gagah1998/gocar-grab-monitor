@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -17,8 +19,13 @@ import java.util.Locale
 class OfferAccessibilityService : AccessibilityService() {
     private var overlay: LinearLayout? = null
     private lateinit var wm: WindowManager
+    private val handler = Handler(Looper.getMainLooper())
+    private val screenText = StringBuilder()
+    private var activePackage: String? = null
+    private var pendingParse: Runnable? = null
+
     private val muted = Color.rgb(195, 208, 222)
-    private val white = Color.rgb(255, 255, 255)
+    private val white = Color.WHITE
     private val green = Color.rgb(76, 235, 170)
     private val red = Color.rgb(255, 119, 132)
     private val gold = Color.rgb(255, 211, 133)
@@ -28,7 +35,6 @@ class OfferAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        // Intentionally do not show an idle card. The overlay appears only for a valid offer.
     }
 
     private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
@@ -48,7 +54,7 @@ class OfferAccessibilityService : AccessibilityService() {
         }
 
     private fun hideOverlay() {
-        try { overlay?.let { wm.removeView(it) } } catch (_: Exception) { }
+        try { overlay?.let { if (::wm.isInitialized) wm.removeView(it) } } catch (_: Exception) { }
         overlay = null
     }
 
@@ -58,57 +64,56 @@ class OfferAccessibilityService : AccessibilityService() {
         val good = perKm >= 4000.0
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(19), dp(17), dp(19), dp(17))
-            // Semi-transparent glass-like navy with a subtle bright edge.
-            background = rounded(Color.argb(218, 13, 25, 43), 22, Color.argb(145, 160, 190, 220))
-            elevation = dp(18).toFloat()
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = rounded(Color.argb(218, 13, 25, 43), 24, Color.argb(155, 180, 210, 240))
+            elevation = dp(20).toFloat()
         }
-
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label("SR JOSS  •  ORDER MONITOR", 11f, muted, true),
-            LinearLayout.LayoutParams(0, dp(24), 1f))
-        header.addView(label(source, 11f, gold, true).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = rounded(Color.argb(170, 255, 255, 255), 30)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("SR JOSS  •  ORDER MONITOR", 12f, muted, true),
+            LinearLayout.LayoutParams(0, dp(26), 1f))
+        header.addView(label(source, 12f, gold, true).apply {
+            setPadding(dp(11), dp(7), dp(11), dp(7))
+            background = rounded(Color.argb(175, 255, 255, 255), 30)
         })
-
         card.addView(header)
-        card.addView(label("TARIF BERSIH / KM", 11f, muted, true).apply {
+        card.addView(label("TARIF BERSIH / KM", 12f, muted, true).apply {
             letterSpacing = 0.08f
-            setPadding(0, dp(13), 0, dp(5))
+            setPadding(0, dp(14), 0, dp(5))
         })
         card.addView(label("Rp" + NumberFormat.getNumberInstance(Locale("in", "ID")).format(perKm.toLong()),
-            36f, white, true))
-        card.addView(label(if (good) "●  BAGUS" else "●  JELEK", 15f, if (good) green else red, true).apply {
-            setPadding(0, dp(7), 0, dp(12))
+            38f, white, true))
+        card.addView(label(if (good) "●  BAGUS" else "●  JELEK", 16f, if (good) green else red, true).apply {
+            setPadding(0, dp(8), 0, dp(13))
         })
-
-        val divider = label("", 1f, muted).apply { setBackgroundColor(Color.argb(100, 220, 235, 255)) }
-        card.addView(divider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        card.addView(LinearLayout(this).apply {
+            setBackgroundColor(Color.argb(105, 220, 235, 255))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
 
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(13), 0, 0)
         }
         val fareCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fareCol.addView(label("ARGO BERSIH", 10f, muted, true))
+        fareCol.addView(label("ARGO BERSIH", 11f, muted, true))
         fareCol.addView(label("Rp" + NumberFormat.getNumberInstance(Locale("in", "ID")).format(fare),
-            16f, white, true).apply { setPadding(0, dp(5), 0, 0) })
+            17f, white, true).apply { setPadding(0, dp(5), 0, 0) })
         val distCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        distCol.addView(label("JARAK PENUMPANG", 10f, muted, true))
+        distCol.addView(label("JARAK PENUMPANG", 11f, muted, true))
         distCol.addView(label(String.format(Locale.US, "%.2f km", tripKm),
-            16f, white, true).apply { setPadding(0, dp(5), 0, 0) })
+            17f, white, true).apply { setPadding(0, dp(5), 0, 0) })
         details.addView(fareCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         details.addView(distCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(details)
 
         val params = WindowManager.LayoutParams(
-            dp(340), WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(360), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(10); y = dp(150) }
-
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(8); y = dp(145) }
         hideOverlay()
         try {
             wm.addView(card, params)
@@ -119,63 +124,89 @@ class OfferAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!getSharedPreferences("privacy_consent", MODE_PRIVATE)
                 .getBoolean("accessibility_disclosure_accepted", false)) {
-            hideOverlay()
+            resetScreen()
             return
         }
-        val pkg = event?.packageName?.toString()
+        val pkg = event?.packageName?.toString() ?: return
         if (pkg !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) return
 
-        val parts = mutableListOf<String>()
-        event?.text?.forEach { it?.toString()?.takeIf(String::isNotBlank)?.let(parts::add) }
-        collectText(rootInActiveWindow, parts)
-        val all = parts.distinct().joinToString(" ").replace("\\n", " ")
-        val normalized = all.lowercase(Locale.ROOT)
+        if (activePackage != pkg) {
+            screenText.clear()
+            activePackage = pkg
+            hideOverlay()
+        }
 
-        // A completed/accepted trip is not an offer. Hide immediately, especially on
-        // Grab's active navigation screen ("Pick up Passenger", "Sudah sampai", fare details).
+        val parts = mutableListOf<String>()
+        event.text?.forEach { it?.toString()?.takeIf { s -> s.isNotBlank() }?.let(parts::add) }
+        collectText(rootInActiveWindow, parts)
+        val fresh = parts.distinct().joinToString(" ").replace("\\n", " ").trim()
+        if (fresh.isNotBlank()) {
+            // Keep text from adjacent accessibility events; fare and route labels may
+            // arrive in separate events during animated offer-card updates.
+            if (screenText.length > 6000) screenText.delete(0, screenText.length - 3000)
+            screenText.append(' ').append(fresh)
+        }
+
+        val combined = screenText.toString()
+        val normalized = combined.lowercase(Locale.ROOT)
+
         val activeTrip = listOf(
             "pick up passenger", "sudah sampai", "fare includes pickup journey",
             "drop off passenger", "selesaikan perjalanan", "mulai perjalanan"
         ).any { normalized.contains(it) }
         if (activeTrip) {
-            hideOverlay()
+            resetScreen()
+            activePackage = pkg
             return
         }
 
-        // Grab's offer card lists pickup distance first and passenger route distance
-        // second (e.g. 0.81 km, then 3.09 km). Use the final km value, never the pickup leg.
-        val grabOffer = pkg == "com.grabtaxi.driver2" &&
-            (normalized.contains("orderan turbo") || normalized.contains("lanjutkan") ||
-             (normalized.contains("batalkan") && normalized.contains("total") && normalized.contains("mnt")))
-        val fareMatch = Regex("""(?:rp\s*|idr\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
-            .find(all)
-        val fare = fareMatch?.groupValues?.get(1)
-            ?.filter { it.isDigit() }?.toLongOrNull()
+        pendingParse?.let(handler::removeCallbacks)
+        val task = Runnable { parseAndRender(pkg, combined) }
+        pendingParse = task
+        handler.postDelayed(task, 300)
+    }
 
-        val kmMatches = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*km""", RegexOption.IGNORE_CASE)
+    private fun parseAndRender(pkg: String, all: String) {
+        val normalized = all.lowercase(Locale.ROOT)
+        val grab = pkg == "com.grabtaxi.driver2"
+
+        // Indonesian fares: Rp12.800, Rp12.800,00, or Rp 12.800.
+        val fareRaw = Regex("""(?:rp\\s*|idr\\s*)([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
+            .find(all)?.groupValues?.get(1)
+        val fare = fareRaw?.let { raw ->
+            val cleaned = raw.replace(Regex("""[,\\.]00$"""), "").filter { it.isDigit() }
+            cleaned.toLongOrNull()
+        }
+
+        val kmValues = Regex("""([0-9]+(?:[.,][0-9]+)?)\\s*km""", RegexOption.IGNORE_CASE)
             .findAll(all).mapNotNull { it.groupValues[1].replace(",", ".").toDoubleOrNull() }
             .filter { it > 0.0 }.toList()
 
-        val legacyGoCarTrip = Regex(
-            """([0-9]+(?:[.,][0-9]+)?)\s*km\s*dari\s+lokasi\s+jemput""",
+        val grabOfferMarker = listOf("orderan turbo", "lanjutkan", "batalkan", "total", "mnt")
+            .any { normalized.contains(it) }
+        val grabTripKm = if (kmValues.size >= 2) kmValues.lastOrNull() else null
+
+        val goCarLegacyDistance = Regex(
+            """([0-9]+(?:[.,][0-9]+)?)\\s*km\\s*dari\\s+lokasi\\s+jemput""",
             RegexOption.IGNORE_CASE
         ).find(all)?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
 
-        val tripKm = when {
-            pkg == "com.grabtaxi.driver2" -> if (grabOffer && kmMatches.size >= 2) kmMatches.last() else null
-            else -> legacyGoCarTrip ?: kmMatches.lastOrNull()
-        }
+        val tripKm = if (grab) grabTripKm else goCarLegacyDistance ?: kmValues.lastOrNull()
+        val valid = fare != null && fare > 0L && tripKm != null && tripKm > 0.0 &&
+            (!grab || grabOfferMarker)
 
-        // GoCar offers are accepted only when fare and passenger distance are both
-        // present; a balance-only screen or unrelated numeric screen is ignored.
-        val validOffer = fare != null && fare > 0 && tripKm != null && tripKm > 0.0 &&
-            (pkg != "com.grabtaxi.driver2" || grabOffer)
-
-        if (validOffer) {
-            showOffer(if (pkg == "com.grabtaxi.driver2") "GRAB" else "GOCAR", fare!!, tripKm!!)
+        if (valid) {
+            showOffer(if (grab) "GRAB" else "GOCAR", fare!!, tripKm!!)
         } else {
             hideOverlay()
         }
+    }
+
+    private fun resetScreen() {
+        pendingParse?.let(handler::removeCallbacks)
+        pendingParse = null
+        screenText.clear()
+        hideOverlay()
     }
 
     private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>) {
@@ -185,10 +216,10 @@ class OfferAccessibilityService : AccessibilityService() {
         for (i in 0 until node.childCount) collectText(node.getChild(i), out)
     }
 
-    override fun onInterrupt() { hideOverlay() }
+    override fun onInterrupt() { resetScreen() }
 
     override fun onDestroy() {
-        hideOverlay()
+        resetScreen()
         super.onDestroy()
     }
 }
