@@ -156,7 +156,7 @@ class OfferAccessibilityService : AccessibilityService() {
             "pick up passenger", "sudah sampai", "fare includes pickup journey",
             "drop off passenger", "selesaikan perjalanan", "mulai perjalanan",
             "ubah di titik jemput", "ubah titik jemput", "sudah di titik jemput",
-            "sampai di titik jemput", "jemput penumpang", "antar penumpang",
+            "sampai di titik jemput", "udah di titik jemput", "udah sampai di titik jemput", "jemput penumpang", "antar penumpang",
             "tiba di tujuan", "sampai tujuan", "selesaikan order", "menuju titik jemput",
             "ingatkan penumpang", "cek barang bawaan", "sebelum nanti turun"
         ).any { normalized.contains(it) }
