@@ -18,6 +18,8 @@ import java.util.Locale
 
 class OfferAccessibilityService : AccessibilityService() {
     private var overlay: LinearLayout? = null
+    private var statusDot: TextView? = null
+    private var offerDismissed = false
     private lateinit var wm: WindowManager
     private val handler = Handler(Looper.getMainLooper())
     private val screenText = StringBuilder()
@@ -35,6 +37,7 @@ class OfferAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        showStatusDot()
     }
 
     private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
@@ -53,9 +56,39 @@ class OfferAccessibilityService : AccessibilityService() {
             includeFontPadding = false
         }
 
+    // A tiny green dot means the accessibility service is connected and running.
+    // Android removes this overlay automatically if the service is disabled.
+    private fun showStatusDot() {
+        if (!::wm.isInitialized || statusDot != null ||
+            !android.provider.Settings.canDrawOverlays(this)) return
+        val dot = TextView(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(44, 220, 130))
+                setStroke(dp(2), Color.argb(220, 235, 255, 245))
+            }
+            elevation = dp(8).toFloat()
+        }
+        val params = WindowManager.LayoutParams(
+            dp(17), dp(17),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(190) }
+        try {
+            wm.addView(dot, params)
+            statusDot = dot
+        } catch (_: Exception) { statusDot = null }
+    }
+
     private fun hideOverlay() {
         try { overlay?.let { if (::wm.isInitialized) wm.removeView(it) } } catch (_: Exception) { }
         overlay = null
+    }
+
+    private fun hideStatusDot() {
+        try { statusDot?.let { if (::wm.isInitialized) wm.removeView(it) } } catch (_: Exception) { }
+        statusDot = null
     }
 
     private fun showOffer(source: String, fare: Long, tripKm: Double) {
@@ -78,6 +111,18 @@ class OfferAccessibilityService : AccessibilityService() {
             setPadding(dp(11), dp(7), dp(11), dp(7))
             background = rounded(Color.argb(175, 255, 255, 255), 30)
         })
+        val closeButton = TextView(this).apply {
+            text = "×"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(white)
+            setPadding(dp(10), 0, dp(10), dp(2))
+            setOnClickListener {
+                offerDismissed = true
+                hideOverlay()
+            }
+        }
+        header.addView(closeButton, LinearLayout.LayoutParams(dp(42), dp(34)))
         card.addView(header)
         card.addView(label("TARIF BERSIH / KM", 12f, muted, true).apply {
             letterSpacing = 0.08f
@@ -128,9 +173,13 @@ class OfferAccessibilityService : AccessibilityService() {
             return
         }
         val pkg = event?.packageName?.toString() ?: return
-        if (pkg !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) return
+        if (pkg !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) {
+            if (activePackage != null) { resetScreen(); activePackage = null; offerDismissed = false }
+            return
+        }
 
         if (activePackage != pkg) {
+            offerDismissed = false
             screenText.clear()
             activePackage = pkg
             hideOverlay()
@@ -201,7 +250,7 @@ class OfferAccessibilityService : AccessibilityService() {
         val valid = fare != null && fare > 0L && tripKm != null && tripKm > 0.0 &&
             (!grab || grabOfferMarker)
 
-        if (valid) {
+        if (valid && !offerDismissed) {
             showOffer(if (grab) "GRAB" else "GOCAR", fare!!, tripKm!!)
         } else {
             hideOverlay()
@@ -226,6 +275,7 @@ class OfferAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         resetScreen()
+        hideStatusDot()
         super.onDestroy()
     }
 }
