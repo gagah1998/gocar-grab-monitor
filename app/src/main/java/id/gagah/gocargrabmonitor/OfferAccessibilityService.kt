@@ -173,6 +173,7 @@ class OfferAccessibilityService : AccessibilityService() {
             return
         }
         val pkg = event?.packageName?.toString() ?: return
+        showStatusDot()
         if (pkg !in setOf("com.grabtaxi.driver2", "com.gojek.partner")) {
             if (activePackage != null) { resetScreen(); activePackage = null; offerDismissed = false }
             return
